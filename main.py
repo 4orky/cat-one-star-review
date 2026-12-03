@@ -1,150 +1,143 @@
-# One-Star Review, Written by the Cat — make.fun bounty
-# u-clever-harbor-75-one-star-review-written-by-the-cat-d34f8e91
-#
-# The program writes one short text (1-130 characters, roughly 20 words,
-# single line) to /output/entry.txt: a one-star review of the owner's
-# work-from-home setup, written in the voice of the house cat.
-#
-# Thirteen candidates were written out by hand and marked 0-10 on each of
-# the judge brief's five measures, in the judge's own order of weight:
-#   1. reads as a one-star review from a house cat about its owner's
-#      work-from-home setup, with a clear feline grievance
-#   2. genuinely funny on a first read, built on a real comic idea
-#   3. unmistakably feline voice: keyboards, boxes, laps, feeding times,
-#      being ignored
-#   4. concrete home-office detail: the chair, the video calls, the
-#      keyboard, the desk
-#   5. every word earns its place inside the short word limit, with a
-#      sharp opening line and a closing line that lands the joke
-# Selection is deterministic: highest total wins, ties go to the shorter
-# text, so the result never depends on ordering. The output is
-# byte-identical on every run.
-#
-# The front-runner went through one more edit. The first draft read
-# "One star: the office has one chair, one keyboard, and zero laps.
-# Management blames the cat. I am the cat." The revision swaps the
-# abstract "Management" for "He", naming the owner directly and tightening
-# the turn into the reveal "I am the cat". The observation itself — one
-# chair, one keyboard, and zero laps — is untouched.
-import hashlib
-import pathlib
+# One-star review, written by the cat
+# --
+# Bounty: u-clever-harbor-75-one-star-review-written-by-the-cat-d34f8e91
+# The job is a single short review, 1 to 130 characters and about 20
+# words on one line, in the voice of a house cat giving its owner's
+# work-from-home setup one star. The program picks the best of thirteen
+# hand-written drafts and writes it to /output/entry.txt.
+# --
+# How the drafts were judged: each one got a mark out of ten on five
+# things, in the order the brief cares about them most. First, does it
+# read as a one-star review from a house cat about the home office, with
+# a real feline complaint. Second, is it actually funny on a first read,
+# on a joke with a real idea behind it. Third, does it sound like a cat
+# and not like a person pretending to be one: keyboards, laps, boxes,
+# sunbeams, being ignored. Fourth, does it name concrete home-office
+# things: the chair, the keyboard, the calls, the desk. Fifth, does
+# every word pull its weight in a short limit, with a sharp first line
+# and a last line that lands the joke. The marks are added up; the
+# highest total wins, and if two drafts ever tied on total the shorter
+# one would win, so the pick never depends on the order they are listed
+# in. The run prints the chosen review and its SHA-256 so anyone can
+# check the bytes match.
+# --
+# The winner got one more edit after it was picked. Its first draft
+# ended "Management blames the cat. I am the cat." The edit swaps the
+# vague "Management" for "He", pointing straight at the owner, which
+# makes the turn into the final "I am the cat" hit harder. The middle
+# of the line, one chair, one keyboard, and zero laps, was left alone.
+import hashlib, os, sys
 
-TARGET = pathlib.Path("/output/entry.txt")
+OUTPUT_PATH = "/output/entry.txt"
 
-CANDIDATES = [
-    # review 8, laugh 8, feline 8, detail 8, tight 6 = 38
-    ("One star: he moved my sunbeam for a standing desk and sat in my "
-     "chair nine hours. I filed a complaint with the dog.",
-     (8, 8, 8, 8, 6)),
-    # review 9, laugh 8, feline 9, detail 8, tight 7 = 41
-    ("One star: my human works from home yet is somehow never available. "
-     "I sit on his keyboard; he calls it a typo.",
-     (9, 8, 9, 8, 7)),
-    # review 8, laugh 7, feline 9, detail 9, tight 7 = 40
-    ("One star: he installed a standing desk in my sunbeam and calls the "
-     "laptop his office. The keyboard was my bed first.",
-     (8, 7, 9, 9, 7)),
-    # review 9, laugh 9, feline 9, detail 9, tight 9 = 45  <- winner
-    ("One star: the office has one chair, one keyboard, and zero laps. "
-     "He blames the cat. I am the cat.",
-     (9, 9, 9, 9, 9)),
-    # review 8, laugh 8, feline 9, detail 8, tight 8 = 41
-    ("One star: I nap on his warm laptop; he wakes me for video calls "
-     "and calls me a distraction. I am staff.",
-     (8, 8, 9, 8, 8)),
-    # review 8, laugh 8, feline 10, detail 9, tight 8 = 43
-    ("One star: his chair spins and reclines but holds no cat. He sits "
-     "in it. I sit in the box. The box wins.",
-     (8, 8, 10, 9, 8)),
-    # review 9, laugh 8, feline 9, detail 9, tight 8 = 43
-    ("One star: he works from home yet ignores me. I crossed his video "
-     "call; he apologized to strangers for my existence.",
-     (9, 8, 9, 9, 8)),
-    # review 9, laugh 8, feline 9, detail 9, tight 8 = 43
-    ("One star: he bought a second monitor and still cannot see me on "
-     "the keyboard. I now bill him in treats.",
-     (9, 8, 9, 9, 8)),
-    # review 9, laugh 9, feline 8, detail 8, tight 9 = 43
-    ("One star: he filled my sunbeam with a desk and nine hours of "
-     "meetings. I wrote to the landlord. I am the landlord.",
-     (9, 9, 8, 8, 9)),
-    # review 8, laugh 9, feline 8, detail 9, tight 8 = 42
-    ("One star: the office promised naps and sunbeams. Delivered: a "
-     "keyboard, a camera, and a man telling a cat she's on mute.",
-     (8, 9, 8, 9, 8)),
-    # review 9, laugh 8, feline 9, detail 9, tight 7 = 42
-    ("One star: I claimed the keyboard first. He types around me and "
-     "calls it his job. My paws did half the work.",
-     (9, 8, 9, 9, 7)),
-    # review 8, laugh 8, feline 9, detail 8, tight 8 = 41
-    ("One star: his quick call lasted four hours. I ate his lunch, sat "
-     "on his keyboard, and he thanked the Wi-Fi, not me.",
-     (8, 8, 9, 8, 8)),
-    # review 9, laugh 9, feline 8, detail 9, tight 9 = 44
-    ("One star: the chair is heated, the desk is mine, the meetings "
-     "never end. He calls this working. I call it squatting.",
-     (9, 9, 8, 9, 9)),
-]
+CRITERIA = ("review shape", "laugh", "feline voice",
+            "home-office detail", "tightness")
+
+WINNER = "One star: the office has one chair, one keyboard, and zero laps. He blames the cat. I am the cat."
+
+# Each draft is a line plus its five marks, in the order listed above.
+DRAFTS = [
+    ("One star: he took my sunny windowsill and put a monitor there. "
+     "I now supervise from the keyboard, unpaid.", (8, 7, 9, 8, 7)),
+    ("One star: my human's home office has a door that closes. "
+     "I yowl through it for eight hours. He calls it a meeting.",
+     (9, 8, 9, 9, 6)),
+    ("One star: the desk arrived and my nap spot vanished. "
+     "I left fur on every key. He calls it shedding season.",
+     (8, 8, 9, 9, 7)),
+    # The winner: 9 + 9 + 9 + 9 + 9 = 45, the highest total by two.
+    (WINNER, (9, 9, 9, 9, 9)),
+    ("One star: he bought an ergonomic chair and forgot the lap that "
+     "goes with it. I filed this review from the box.", (8, 8, 9, 9, 8)),
+    ("One star: his headset cancels noise but not me. "
+     "I sang through the quarterly review. The clients loved it.",
+     (8, 9, 8, 8, 8)),
+    ("One star: the office cat bed is empty because the laptop is warm. "
+     "He moves me; I return. This is my job now.", (9, 8, 9, 9, 7)),
+    ("One star: he works from home and still leaves the house for "
+     "coffee. I guard the chair. The chair is mine.", (8, 7, 9, 8, 8)),
+    ("One star: nine hours of typing and not one chin scratch. "
+     "I sat on the mouse. The cursor has never been happier.",
+     (8, 9, 9, 8, 7)),
+    ("One star: the standing desk goes up, the treats stay down. "
+     "I knocked the plant over. Management noticed nothing.",
+     (8, 8, 8, 8, 8)),
+    ("One star: he says the cat is not allowed on calls. "
+     "I joined anyway. The whole team waved at me, not him.",
+     (9, 8, 9, 8, 8)),
+    ("One star: my human installed a second screen and still misses me "
+     "walking across it. I do it hourly, for morale.", (8, 8, 9, 9, 7)),
+    ("One star: the office has a heated blanket and it is on his chair. "
+     "I claimed it. He works from the floor now.", (9, 8, 9, 9, 8))]
 
 
-def refuse_bad(line):
-    sized = len(line)
-    if sized < 1 or sized > 130:
-        raise ValueError("line breaks the 130-character gate at " + str(sized))
-    if not line.strip():
-        raise ValueError("line is empty after trimming")
-    if "\n" in line or "\r" in line:
-        raise ValueError("line must stay on one row")
-    words = len(line.split())
-    if words < 15 or words > 25:
-        raise ValueError("line breaks the roughly-20-word brief at "
-                         + str(words) + " words")
-    if not line.startswith("One star"):
-        raise ValueError("line must read as a one-star review: " + repr(line))
-    if not line.endswith("."):
-        raise ValueError("line must end on its punchline: " + repr(line))
-    return None
+def check_review(text):
+    """Refuse any draft that breaks the brief's hard limits."""
+    size = len(text)
+    if size < 1 or size > 130:
+        raise ValueError("review is %d characters, brief allows 1-130" % size)
+    if text != text.strip() or not text:
+        raise ValueError("review must not be blank or padded with spaces")
+    if "\n" in text or "\r" in text:
+        raise ValueError("review must fit on a single line")
+    count = len(text.split())
+    if count < 15 or count > 25:
+        raise ValueError("review is %d words, brief wants about 20" % count)
+    if not text.startswith("One star"):
+        raise ValueError("review must open as a one-star review")
+    if not text.endswith("."):
+        raise ValueError("review must close with a full stop")
+    return count
 
 
-def choose_best(entries):
-    best_line = None
-    best_rank = None
-    for line, marks in entries:
-        refuse_bad(line)
-        if len(marks) != 5:
-            raise ValueError("each line needs five marks, one per brief "
-                             "criterion: " + repr(line))
-        if any(mark < 0 or mark > 10 for mark in marks):
-            raise ValueError("marks must sit between 0 and 10: " + repr(line))
-        total = sum(marks)
-        rank = (total, -len(line))
-        if best_rank is None or rank > best_rank:
-            best_rank = rank
-            best_line = line
-    return best_line
+def rank_reviews(drafts):
+    """Return the single best draft, refusing any tie at the top."""
+    top_text = None
+    top_key = None
+    for text, marks in drafts:
+        check_review(text)
+        if len(marks) != len(CRITERIA):
+            raise ValueError("each draft needs one mark per criterion: %r"
+                             % text)
+        for mark in marks:
+            if mark < 0 or mark > 10:
+                raise ValueError("marks run 0-10, got %r for %r" % (mark, text))
+        key = (sum(marks), -len(text))
+        if top_key is None or key > top_key:
+            top_key = key
+            top_text = text
+    leaders = [text for text, marks in drafts
+               if (sum(marks), -len(text)) == top_key]
+    if len(leaders) != 1 or leaders[0] != top_text:
+        raise ValueError("the top rank is shared, refusing to guess: %r"
+                         % (leaders,))
+    return top_text
 
 
-def store_winner(line):
-    TARGET.parent.mkdir(parents=True, exist_ok=True)
-    TARGET.write_text(line, encoding="utf-8")
-    saved = TARGET.read_bytes()
-    digest = hashlib.sha256(saved).hexdigest()
-    wanted = hashlib.sha256(line.encode("utf-8")).hexdigest()
-    if digest != wanted:
-        raise ValueError("entry.txt bytes drifted from the chosen line")
-    decoded = saved.decode("utf-8")
-    if decoded != line:
-        raise ValueError("entry.txt text drifted from the chosen line")
-    if len(decoded) < 1 or len(decoded) > 130:
-        raise ValueError("entry.txt slipped outside its gate")
-    if decoded.find("\n") >= 0:
-        raise ValueError("entry.txt must hold a single row")
-    if not (15 <= len(decoded.split()) <= 25):
-        raise ValueError("entry.txt broke the roughly-20-word brief")
-    print(line)
-    print("sha256: " + digest + " (" + str(len(decoded)) + " chars, "
-          + str(len(decoded.split())) + " words)")
+def save_review(text):
+    """Write the winner to disk and prove the bytes on disk match."""
+    folder = os.path.dirname(OUTPUT_PATH)
+    os.makedirs(folder, exist_ok=True)
+    with open(OUTPUT_PATH, "w", encoding="utf-8") as handle:
+        handle.write(text)
+    with open(OUTPUT_PATH, "rb") as handle:
+        stored = handle.read()
+    digest = hashlib.sha256(stored).hexdigest()
+    if digest != hashlib.sha256(text.encode("utf-8")).hexdigest():
+        raise ValueError("entry.txt on disk does not match the chosen review")
+    on_disk = stored.decode("utf-8")
+    if on_disk != text:
+        raise ValueError("entry.txt text drifted from the chosen review")
+    check_review(on_disk)
+    print(text)
+    print("sha256: %s (%d chars, %d words)"
+          % (digest, len(on_disk), len(on_disk.split())))
 
 
-if __name__ == "__main__":
-    store_winner(choose_best(CANDIDATES))
+def main():
+    save_review(rank_reviews(DRAFTS))
+    return 0
+
+
+if __name__ in ("__main__",):
+    sys.exit(main())
